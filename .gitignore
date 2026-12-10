@@ -1,0 +1,9 @@
+# secrets and local files: never commit these
+.env
+.env.*
+*.key
+.venv/
+__pycache__/
+*.pyc
+*_backup*
+*-backup*

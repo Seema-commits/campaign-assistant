@@ -1,0 +1,6 @@
+{
+  "currency": "USD",
+  "price_per_million_input_tokens": null,
+  "price_per_million_output_tokens": null,
+  "note": "Fill in the two prices from Anthropic's official pricing page for the model in use (campaign.py MODEL). Leave null to hide the cost figure."
+}
