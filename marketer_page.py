@@ -608,7 +608,7 @@ def step_approved():
                         f"{out['landing_subheadline']} [{out['cta_text']}]")
 
     with st.expander("Structured output (JSON, for developers)"):
-        st.json(approved)
+        st.json({"output": out})   # only the drafts that were chosen, as sent to the marketing tool
 
 
 # ---------- dispatch ----------
