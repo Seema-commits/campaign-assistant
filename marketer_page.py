@@ -29,6 +29,11 @@ RUNS = DATA / "runs.log"
 # "Execute workflow" in n8n first.
 N8N_WEBHOOK_URL = os.environ.get("N8N_WEBHOOK_URL", "http://localhost:5678/webhook/campaign-approved")
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# Optional: ONE named remote n8n host (for example your n8n Cloud address), set as a setting, never a typed-in
+# address. A remote host also needs https and a shared secret, so only this app can call the webhook.
+N8N_ALLOWED_HOSTS = {h.strip().lower() for h in os.environ.get("N8N_ALLOWED_HOSTS", "").split(",") if h.strip()}
+N8N_WEBHOOK_SECRET = os.environ.get("N8N_WEBHOOK_SECRET", "")
+N8N_SECRET_HEADER = "X-Campaign-Secret"
 
 FIELDS = ["email_subject", "email_body", "linkedin_post",
           "landing_headline", "landing_subheadline", "cta_text"]
@@ -160,13 +165,22 @@ def find_reference(body):
 
 
 def send_to_marketing_tool(approved):
-    """POST the approved drafts to n8n. Only sends to this computer."""
-    host = urlparse(N8N_WEBHOOK_URL).hostname
+    """POST the approved drafts to n8n. Sends to this computer, or to the one named host in
+    N8N_ALLOWED_HOSTS (https and a shared secret required). Nothing else is allowed."""
+    parsed = urlparse(N8N_WEBHOOK_URL)
+    host = (parsed.hostname or "").lower()
+    headers = {"Content-Type": "application/json"}
     if host not in LOCAL_HOSTS:
-        return False, "Sending to the marketing tool works only in the local demo (it needs n8n running on the same computer). Your approved drafts are saved and shown below.", None
+        if host not in N8N_ALLOWED_HOSTS:
+            return False, ("Sending to the marketing tool works only in the local demo, or to the n8n host "
+                           "named in this app's settings. Your approved drafts are saved and shown below."), None
+        if parsed.scheme != "https":
+            return False, "For safety, a remote n8n address must start with https.", None
+        if not N8N_WEBHOOK_SECRET:
+            return False, "For safety, a remote n8n address needs the shared secret to be set in the app's settings.", None
+        headers[N8N_SECRET_HEADER] = N8N_WEBHOOK_SECRET
     body = json.dumps(webhook_payload(approved)).encode("utf-8")
-    req = urllib.request.Request(N8N_WEBHOOK_URL, data=body,
-                                 headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(N8N_WEBHOOK_URL, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
             reply = resp.read().decode("utf-8", "ignore") if hasattr(resp, "read") else ""
